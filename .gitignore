@@ -1,0 +1,23 @@
+# Python / venv
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+
+# Secrets & local env
+.env
+.env.*
+!.env.example
+
+# Superpowers scratch & worktrees
+.superpowers/
+.worktrees/
+
+# Benchmark outputs & logs
+benchmarks/results/*.json
+*.log
