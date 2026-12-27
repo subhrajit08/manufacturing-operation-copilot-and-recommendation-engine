@@ -1,8 +1,10 @@
 """Async Google Gemini streaming client using google-genai SDK."""
 
+import asyncio
 from collections.abc import AsyncIterator
 
 from google import genai
+from google.genai import errors as genai_errors
 from google.genai import types
 
 from copilot.config import Settings
@@ -23,20 +25,31 @@ class GeminiStreamingClient:
         temperature: float = 0.1,
         max_output_tokens: int = 900,
     ) -> AsyncIterator[str]:
-        """Yield text chunks asynchronously from Gemini."""
+        """Yield text chunks asynchronously from Gemini with pre-token transient retry."""
         config = types.GenerateContentConfig(
             system_instruction=system_prompt,
             temperature=temperature,
             max_output_tokens=max_output_tokens,
         )
-        stream = await self._client.aio.models.generate_content_stream(
-            model=self._model,
-            contents=user_prompt,
-            config=config,
-        )
-        async for chunk in stream:
-            if chunk.text:
-                yield chunk.text
+        max_attempts = 3
+        for attempt in range(1, max_attempts + 1):
+            yielded_any = False
+            try:
+                stream = await self._client.aio.models.generate_content_stream(
+                    model=self._model,
+                    contents=user_prompt,
+                    config=config,
+                )
+                async for chunk in stream:
+                    if chunk.text:
+                        yielded_any = True
+                        yield chunk.text
+                return
+            except genai_errors.APIError as exc:
+                retryable = exc.code in (429, 500, 502, 503, 504)
+                if not retryable or yielded_any or attempt == max_attempts:
+                    raise
+                await asyncio.sleep(float(attempt))
 
     async def close(self) -> None:
         """Close underlying async HTTP resources if supported by SDK version."""

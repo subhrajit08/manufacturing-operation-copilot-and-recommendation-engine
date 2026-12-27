@@ -37,6 +37,15 @@ def test_citation_verifier_accepts_grounded_text():
     assert v.unverified_citations == []
 
 
+def test_citation_verifier_handles_grouped_bracket_citations():
+    v = verify_citations(
+        "Follow LOTO and bearing checks [SOP-001, SOP-002].",
+        allowed_sop_ids={"SOP-001", "SOP-002"},
+    )
+    assert v.grounded is True
+    assert v.verified_citations == ["SOP-001", "SOP-002"]
+
+
 @pytest.mark.asyncio
 async def test_abstention_gate_blocks_gemini_call_on_irrelevant_query():
     gemini_called = False

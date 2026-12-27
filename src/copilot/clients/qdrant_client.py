@@ -11,4 +11,5 @@ def create_qdrant_client(settings: Settings) -> AsyncQdrantClient:
         url=settings.qdrant_url,
         api_key=settings.qdrant_api_key or None,
         timeout=30.0,
+        check_compatibility=False,
     )

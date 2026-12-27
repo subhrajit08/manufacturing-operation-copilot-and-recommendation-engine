@@ -31,6 +31,7 @@ class Settings(BaseSettings):
 
     # Managed Redis
     redis_url: str = Field(..., min_length=1)
+    redis_max_connections: int = Field(default=20, ge=1, le=500)
 
     # Managed Qdrant Cloud
     qdrant_url: str = Field(..., min_length=1)
