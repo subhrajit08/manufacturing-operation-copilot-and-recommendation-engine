@@ -3,9 +3,9 @@
 import secrets
 from typing import Annotated
 
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Header, HTTPException, Request, status
 
-from copilot.config import Settings, get_settings
+from copilot.config import get_settings
 
 
 def check_api_key(x_api_key: str | None, expected_key: str) -> str:
@@ -24,8 +24,9 @@ def check_api_key(x_api_key: str | None, expected_key: str) -> str:
 
 
 async def verify_api_key(
-    settings: Annotated[Settings, Depends(get_settings)],
+    request: Request,
     x_api_key: Annotated[str | None, Header(alias="X-API-Key")] = None,
 ) -> str:
     """FastAPI dependency enforcing X-API-Key on protected endpoints."""
+    settings = getattr(request.app.state, "settings", None) or get_settings()
     return check_api_key(x_api_key=x_api_key, expected_key=settings.app_api_key)

@@ -1,4 +1,5 @@
 import pytest
+from redis.exceptions import RedisError
 
 from copilot.agent.cache import TwoTierResponseCache, build_cache_key
 from copilot.agent.citations import verify_citations
@@ -177,6 +178,30 @@ async def test_ungrounded_stream_is_not_cached_and_emits_sse_frames():
     assert "event: done" in joined
     assert '"grounded": false' in joined
 
-    key = build_cache_key(req.query, None, None, None, "v1")
+    key = build_cache_key(req.query, None, None, None, "v1", top_k=req.top_k)
     cached_val, layer = await cache.get(key)
     assert cached_val is None and layer == "none"
+
+
+def test_cache_key_distinguishes_top_k():
+    k1 = build_cache_key("fix bearing", "M-001", "CNC_MILL", "ERR", "v1", top_k=1)
+    k5 = build_cache_key("fix bearing", "M-001", "CNC_MILL", "ERR", "v1", top_k=5)
+    assert k1 != k5
+
+
+@pytest.mark.asyncio
+async def test_cache_survives_redis_error_on_get_and_set():
+    class BrokenRedis:
+        async def get(self, key: str):
+            raise RedisError("connection reset")
+
+        async def setex(self, key: str, ttl: int, val: str):
+            raise RedisError("connection reset")
+
+    cache = TwoTierResponseCache(redis_client=BrokenRedis(), l1_ttl_sec=60)
+    val, layer = await cache.get("k1")
+    assert val is None and layer == "none"
+
+    await cache.set("k1", {"answer": "ok"})
+    val2, layer2 = await cache.get("k1")
+    assert val2 == {"answer": "ok"} and layer2 == "l1"

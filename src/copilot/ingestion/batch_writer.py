@@ -106,13 +106,16 @@ class AsyncEventBatchWriter:
             except asyncio.CancelledError:
                 break
 
-    async def stop(self) -> None:
-        """Stop background loop and flush all remaining buffered events."""
+    async def stop(self, timeout_s: float = 10.0) -> None:
+        """Allow in-flight flush to finish gracefully, then drain all remaining queued events."""
         self._running = False
         if self._task is not None:
-            self._task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await self._task
+            try:
+                await asyncio.wait_for(self._task, timeout=timeout_s)
+            except TimeoutError:
+                self._task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await self._task
             self._task = None
         while not self._queue.empty():
             remaining = await self._drain_batch()

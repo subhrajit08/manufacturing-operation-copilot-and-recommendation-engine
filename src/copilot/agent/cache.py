@@ -7,10 +7,12 @@ from typing import Any, Literal
 
 from cachetools import TTLCache
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
 
-from copilot.logging_metrics import CACHE_HITS
+from copilot.logging_metrics import CACHE_HITS, get_logger
 
 _WHITESPACE_RE = re.compile(r"\s+")
+logger = get_logger("rag_cache")
 
 
 def build_cache_key(
@@ -19,16 +21,20 @@ def build_cache_key(
     machine_type: str | None,
     fault_code: str | None,
     corpus_version: str = "v1",
+    top_k: int = 5,
 ) -> str:
     """Build deterministic normalized cache key for copilot queries."""
     norm_q = _WHITESPACE_RE.sub(" ", query.strip().lower())
-    raw = f"{corpus_version}|{norm_q}|{machine_id or ''}|{machine_type or ''}|{fault_code or ''}"
+    raw = (
+        f"{corpus_version}|{top_k}|{norm_q}|{machine_id or ''}|"
+        f"{machine_type or ''}|{fault_code or ''}"
+    )
     digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
     return f"rag:cache:{digest}"
 
 
 class TwoTierResponseCache:
-    """Sub-millisecond L1 TTL cache backed by Redis L2 JSON cache."""
+    """Sub-millisecond L1 TTL cache backed by Redis L2 JSON cache with resilient fallback."""
 
     def __init__(
         self,
@@ -49,17 +55,24 @@ class TwoTierResponseCache:
         CACHE_HITS.labels(layer="rag_l1", outcome="miss").inc()
 
         if self._redis is not None:
-            raw = await self._redis.get(key)
-            if raw:
-                data = json.loads(raw)
-                self._l1[key] = data
-                CACHE_HITS.labels(layer="rag_l2", outcome="hit").inc()
-                return data, "l2"
-            CACHE_HITS.labels(layer="rag_l2", outcome="miss").inc()
+            try:
+                raw = await self._redis.get(key)
+                if raw:
+                    data = json.loads(raw)
+                    self._l1[key] = data
+                    CACHE_HITS.labels(layer="rag_l2", outcome="hit").inc()
+                    return data, "l2"
+                CACHE_HITS.labels(layer="rag_l2", outcome="miss").inc()
+            except RedisError as exc:
+                CACHE_HITS.labels(layer="rag_l2", outcome="error").inc()
+                logger.warning("redis_cache_get_failed", error=str(exc))
         return None, "none"
 
     async def set(self, key: str, payload: dict[str, Any]) -> None:
-        """Persist grounded response in both L1 and L2 caches."""
+        """Persist grounded response in L1 and best-effort L2 Redis."""
         self._l1[key] = payload
         if self._redis is not None:
-            await self._redis.setex(key, self._l2_ttl_sec, json.dumps(payload))
+            try:
+                await self._redis.setex(key, self._l2_ttl_sec, json.dumps(payload))
+            except RedisError as exc:
+                logger.warning("redis_cache_set_failed", error=str(exc))

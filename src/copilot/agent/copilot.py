@@ -147,7 +147,12 @@ class CopilotAgent:
         """Execute full grounded RAG pipeline and return structured JSON response."""
         t0 = time.perf_counter()
         cache_key = build_cache_key(
-            req.query, req.machine_id, req.machine_type, req.fault_code, self._corpus_version
+            req.query,
+            req.machine_id,
+            req.machine_type,
+            req.fault_code,
+            self._corpus_version,
+            top_k=req.top_k,
         )
         if req.use_cache and self._cache is not None:
             cached, layer = await self._cache.get(cache_key)
@@ -220,7 +225,12 @@ class CopilotAgent:
         """Stream SSE frames (`context`, `token`, `verification`, `done`) for real-time UX."""
         t0 = time.perf_counter()
         cache_key = build_cache_key(
-            req.query, req.machine_id, req.machine_type, req.fault_code, self._corpus_version
+            req.query,
+            req.machine_id,
+            req.machine_type,
+            req.fault_code,
+            self._corpus_version,
+            top_k=req.top_k,
         )
         if req.use_cache and self._cache is not None:
             cached, layer = await self._cache.get(cache_key)

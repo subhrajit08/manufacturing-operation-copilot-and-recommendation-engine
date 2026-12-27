@@ -57,3 +57,30 @@ async def test_batch_writer_flushes_on_shutdown_and_survives_db_error():
 
     assert sum(batches) >= 1
     assert writer.failed_batches == 1
+
+
+@pytest.mark.asyncio
+async def test_batch_writer_stop_completes_inflight_flush_without_dropping():
+    flushed_ids: list[str] = []
+    flush_started = asyncio.Event()
+
+    async def slow_flush(items: list[EventIn]) -> None:
+        flush_started.set()
+        await asyncio.sleep(0.1)
+        flushed_ids.extend(e.machine_id for e in items)
+
+    writer = AsyncEventBatchWriter(flush_fn=slow_flush, max_batch_size=2, flush_interval_s=0.02)
+    await writer.start()
+    await writer.enqueue(
+        EventIn(machine_id="M-101", machine_type="CNC_MILL", sensor="spindle_temp_c", value=88.0)
+    )
+    await writer.enqueue(
+        EventIn(machine_id="M-102", machine_type="CNC_MILL", sensor="spindle_temp_c", value=89.0)
+    )
+    await flush_started.wait()
+    await writer.enqueue(
+        EventIn(machine_id="M-103", machine_type="CNC_MILL", sensor="spindle_temp_c", value=90.0)
+    )
+    await writer.stop()
+
+    assert flushed_ids == ["M-101", "M-102", "M-103"]
