@@ -39,7 +39,7 @@ class Settings(BaseSettings):
 
     # Google Gemini
     gemini_api_key: str = Field(..., min_length=1)
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
 
     # Hybrid Retrieval & RAG Thresholds
     embedding_model: str = "BAAI/bge-small-en-v1.5"

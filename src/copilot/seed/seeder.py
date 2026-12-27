@@ -12,7 +12,7 @@ from copilot.clients.qdrant_client import create_qdrant_client
 from copilot.clients.redis_client import create_redis_client
 from copilot.config import Settings, get_settings
 from copilot.db.models import ActionCandidate, Machine, SopChunk, SopDocument
-from copilot.db.session import create_engine_and_sessionmaker
+from copilot.db.session import create_engine_and_sessionmaker, ensure_windows_selector_event_loop
 from copilot.logging_metrics import configure_logging, get_logger
 from copilot.seed.generator import SyntheticDataset, generate_dataset
 
@@ -217,4 +217,5 @@ async def seed_all(settings: Settings | None = None) -> None:
 
 
 if __name__ == "__main__":
+    ensure_windows_selector_event_loop()
     asyncio.run(seed_all())

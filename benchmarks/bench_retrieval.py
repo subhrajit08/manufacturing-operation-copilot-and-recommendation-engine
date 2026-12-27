@@ -7,7 +7,7 @@ import time
 from benchmarks.common import pct, write_report
 from copilot.clients.qdrant_client import create_qdrant_client
 from copilot.config import get_settings
-from copilot.db.session import create_engine_and_sessionmaker
+from copilot.db.session import create_engine_and_sessionmaker, ensure_windows_selector_event_loop
 from copilot.retrieval.bm25_index import BM25ChunkIndex
 from copilot.retrieval.embedder import AsyncEmbedder
 from copilot.retrieval.hybrid import HybridRetriever
@@ -95,4 +95,5 @@ async def run_benchmark() -> dict:
 
 
 if __name__ == "__main__":
+    ensure_windows_selector_event_loop()
     asyncio.run(run_benchmark())

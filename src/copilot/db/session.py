@@ -1,9 +1,12 @@
 """Async SQLAlchemy engine and session factory for MySQL 8+."""
 
+import asyncio
 import ssl
+import sys
 from collections.abc import AsyncIterator
 from typing import Any
 
+import certifi
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -14,11 +17,19 @@ from sqlalchemy.ext.asyncio import (
 from copilot.config import Settings
 
 
+def ensure_windows_selector_event_loop() -> None:
+    """Use SelectorEventLoop on Windows so asyncmy TLS upgrades do not hit IOCP WinError 87."""
+    if sys.platform == "win32":
+        policy = asyncio.get_event_loop_policy()
+        if not isinstance(policy, asyncio.WindowsSelectorEventLoopPolicy):
+            asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+
+
 def build_connect_args(settings: Settings) -> dict[str, Any]:
-    """Build driver connect_args, enabling TLS SSL for managed cloud MySQL when configured."""
+    """Build driver connect_args, enabling TLS SSL via certifi CA bundle when configured."""
     connect_args: dict[str, Any] = {}
     if settings.mysql_ssl and settings.database_url.startswith("mysql+"):
-        ssl_ctx = ssl.create_default_context()
+        ssl_ctx = ssl.create_default_context(cafile=certifi.where())
         connect_args["ssl"] = ssl_ctx
     return connect_args
 

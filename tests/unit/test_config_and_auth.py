@@ -15,7 +15,7 @@ def test_settings_defaults_weights_sum_to_one():
         app_api_key="secret-key",
     )
     assert pytest.approx(s.dense_weight + s.bm25_weight) == 1.0
-    assert s.gemini_model == "gemini-2.5-flash"
+    assert s.gemini_model == "gemini-3.5-flash-lite"
     assert s.bm25_saturation_k == 6.0
     assert s.min_relevance_threshold == 0.45
 

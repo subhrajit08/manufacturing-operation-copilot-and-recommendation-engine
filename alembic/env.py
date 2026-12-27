@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 from alembic import context
 from copilot.config import get_settings
 from copilot.db.models import Base
-from copilot.db.session import build_connect_args
+from copilot.db.session import build_connect_args, ensure_windows_selector_event_loop
 
 config = context.config
 if config.config_file_name is not None:
@@ -57,6 +57,7 @@ async def run_async_migrations() -> None:
 
 def run_migrations_online() -> None:
     """Entrypoint for online Alembic migrations."""
+    ensure_windows_selector_event_loop()
     asyncio.run(run_async_migrations())
 
 

@@ -16,6 +16,7 @@ dependencies = [
     "pydantic-settings>=2.7.1",
     "sqlalchemy[asyncio]>=2.0.37",
     "asyncmy>=0.2.10",
+    "certifi>=2024.12.14",
     "alembic>=1.14.1",
     "redis>=5.2.1",
     "qdrant-client>=1.13.2",

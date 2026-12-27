@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from benchmarks.common import pct, write_report
 from copilot.clients.redis_client import create_redis_client
 from copilot.config import get_settings
-from copilot.db.session import create_engine_and_sessionmaker
+from copilot.db.session import create_engine_and_sessionmaker, ensure_windows_selector_event_loop
 from copilot.ingestion.batch_writer import AsyncEventBatchWriter, mysql_flush_events
 from copilot.ingestion.correlator import EventCorrelator
 from copilot.ingestion.schemas import EventIn
@@ -96,4 +96,5 @@ async def run_benchmark(iterations: int = 30) -> dict:
 
 
 if __name__ == "__main__":
+    ensure_windows_selector_event_loop()
     asyncio.run(run_benchmark())
